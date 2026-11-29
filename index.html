@@ -73,7 +73,7 @@ nav button.on{color:var(--acc)}
       <div class="row" style="margin-top:12px">
         <button class="primary" id="btnLoc">📍 ස්ථානය බෙදා ගන්න</button>
       </div>
-      <p class="small" style="margin:10px 0 0">ඔබේ තැන යාළුවාට යවන්න මේක ඔබන්න. බෙදාගන්නා කාලයේ app එක screen එකේ තියෙන්න ඕනේ.</p>
+      <p class="small" style="margin:10px 0 0">ලින්ක් එකෙන් එකතු වන කෙනාගේ ස්ථානය ස්වයංක්‍රීයව බෙදා ගැනේ. බෙදාගන්නා කාලයේ app එක screen එකේ තියෙන්න ඕනේ.</p>
     </div>
 
     <div class="card">
@@ -103,14 +103,14 @@ nav button.on{color:var(--acc)}
       <p class="small">
         1. ඔබේ phone එකේ “ලින්ක්” tab එකේ QR / ලින්ක් එක තියෙනවා.<br>
         2. යාළුවාට ලින්ක් එක WhatsApp එකෙන් යවන්න.<br>
-        3. යාළුවා ඒක Chrome එකේ open කරලා “ස්ථානය බෙදා ගන්න” ඔබන්න + Allow දෙන්න.<br>
-        4. ඔබ “සිතියම” tab එකට ගිහින් බලන්න.
+        3. යාළුවා ඒක Chrome එකේ open කරලා එන Location popup එකට Allow දුන්නම ස්ථානය ස්වයංක්‍රීයව බෙදා ගැනේ.<br>
+        4. යාළුවා සම්බන්ධ වුණු ගමන් ඔබේ “සිතියම” tab එකට ස්වයංක්‍රීයව මාරු වී ස්ථානය පෙන්වයි.
       </p>
     </div>
     <div class="card">
       <h2>ගැටලු</h2>
       <p class="small">
-        • “සම්බන්ධ වෙමින්” දිගට → දෙන්නම internet තියෙනවද බලන්න, host phone එකේ app එක open කරලා තියෙන්න ඕනේ, ආයේ QR scan කරන්න.<br>
+        • “සම්බන්ධ වෙමින්” දිගට → දෙන්නම internet තියෙනවද බලන්න, host phone එකේ app එක open කරලා තියෙන්න ඕනේ.<br>
         • Mobile data වලින් වැඩ කරන්නේ නැති නම් → <b>Relay mode</b> on කරලා අලුත් ලින්ක් එකක් යවන්න.<br>
         • Location අවසර නැහැ → Chrome ⋮ → Settings → Site settings → Location → Allow, ආයේ open කරන්න.
       </p>
@@ -150,6 +150,15 @@ function setStatus(txt, kind){
 function linkURL(){
   return location.origin + location.pathname + '?p=' + myCode + (relayMode ? '&r=1' : '');
 }
+function switchTab(tabId){
+  $$('nav button').forEach(x => x.classList.toggle('on', x.dataset.tab === tabId));
+  $$('.page').forEach(p => p.classList.toggle('on', p.id === tabId));
+  if(tabId === 'pageMap'){
+    initMap();
+    setTimeout(() => { if(map) map.invalidateSize(); }, 180);
+  }
+}
+
 if(isJoiner){
   $('#hostCard').style.display = 'none';
   $('#hsub').textContent = 'කේතය ' + myCode + ' · සම්බන්ධ වෙමින්…';
@@ -182,23 +191,29 @@ $('#btnShare').onclick = async () => {
     try{ await navigator.share({title:'ස්ථාන සොයන්නා', text:'මේ ලින්ක් එකෙන් එකතු වෙන්න:', url}); }catch(e){}
   } else copy(url);
 };
-$$('nav button').forEach(b => b.onclick = () => {
-  $$('nav button').forEach(x => x.classList.remove('on'));
-  b.classList.add('on');
-  $$('.page').forEach(p => p.classList.remove('on'));
-  $('#' + b.dataset.tab).classList.add('on');
-  if(b.dataset.tab === 'pageMap'){ initMap(); setTimeout(() => { if(map) map.invalidateSize(); }, 180); }
-});
+$$('nav button').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
 
 /* ---------- network layer ---------- */
-let sendRaw = () => {};
-const send = o => { try{ sendRaw(o); }catch(e){} };
-let me = null, other = null;
+let sendRaw = null;
+const send = o => { try{ if(sendRaw) sendRaw(o); }catch(e){} };
+let me = null, other = null, autoSwitchedMap = false;
+
+function sendMyLocationNow(){
+  if(me && sendRaw){
+    lastSent = Date.now();
+    send({t:'loc', from:myId, lat:me.lat, lng:me.lng, acc:me.acc, ts:me.ts});
+  }
+}
 
 function handle(m){
   if(!m || m.from === myId) return;
   if(m.t === 'loc' && typeof m.lat === 'number' && typeof m.lng === 'number'){
     other = m;
+    setStatus('යාළුවාගේ ස්ථානය ලැබුණා ✓', 'ok');
+    if(!isJoiner && !autoSwitchedMap){
+      autoSwitchedMap = true;
+      switchTab('pageMap');
+    }
     renderOther();
   }
 }
@@ -213,7 +228,7 @@ function startP2P(){
   peer.on('error', e => {
     if(e.type === 'peer-unavailable'){
       setStatus('යාළුවා තාම online නැහැ — යළි උත්සාහ කරමින්…', 'wait');
-      setTimeout(tryConnect, 3000);
+      setTimeout(tryConnect, 2500);
     } else if(e.type === 'unavailable-id'){
       setStatus('මේ කේතය දැනටමත් භාවිතයේ — ♻️ අලුත් කේතයක් ගන්න', 'err');
     } else {
@@ -233,11 +248,12 @@ function attach(c){
   c.on('open', () => {
     setStatus('සම්බන්ධයි ✓', 'ok');
     sendRaw = o => { try{ c.send(o); }catch(e){} };
-    if(me) send({t:'loc', from:myId, lat:me.lat, lng:me.lng, acc:me.acc, ts:me.ts});
+    sendMyLocationNow();
+    setTimeout(sendMyLocationNow, 1000);
   });
   c.on('data', d => { try{ handle(typeof d === 'string' ? JSON.parse(d) : d); }catch(e){} });
   c.on('close', () => {
-    conn = null; sendRaw = () => {};
+    conn = null; sendRaw = null;
     setStatus('සම්බන්ධතාව බිඳුණා — යළි උත්සාහ…', 'err');
     if(isJoiner) setTimeout(tryConnect, 2500);
   });
@@ -256,6 +272,8 @@ function startRelay(){
     mq.subscribe(topic, {qos:0}, () => {
       setStatus('Relay සම්බන්ධයි ✓', 'ok');
       sendRaw = o => { try{ mq.publish(topic, JSON.stringify(o)); }catch(e){} };
+      sendMyLocationNow();
+      setTimeout(sendMyLocationNow, 1000);
     });
   });
   mq.on('message', (t, p) => { try{ handle(JSON.parse(p.toString())); }catch(e){} });
@@ -284,13 +302,13 @@ function toggleShare(){
   keepAwake();
 }
 function onPos(p){
+  const isFirstFix = !me;
   me = {lat:p.coords.latitude, lng:p.coords.longitude, acc:Math.round(p.coords.accuracy||0), ts:Date.now()};
   $('#meInfo').textContent = me.lat.toFixed(5) + ', ' + me.lng.toFixed(5) + '  ·  ±' + me.acc + 'm';
   renderMe();
   const now = Date.now();
-  if(now - lastSent > 3000){
-    lastSent = now;
-    send({t:'loc', from:myId, lat:me.lat, lng:me.lng, acc:me.acc, ts:me.ts});
+  if(isFirstFix || now - lastSent > 3000){
+    sendMyLocationNow();
   }
 }
 function onPosErr(e){
@@ -329,13 +347,22 @@ function renderOther(){
   else otherMk.setLatLng(ll);
   const age = Math.max(0, Math.round((Date.now() - (other.ts||Date.now()))/1000));
   otherMk.bindPopup('යාළුවා · ±' + (other.acc||0) + 'm · ' + age + 's').openPopup();
-  if(!fitted && !userMoved){ fitted = true; map.fitBounds(L.latLngBounds(ll, ll).pad(0.6)); map.setZoom(16); }
-  else if(!userMoved){ map.panTo(ll, {animate:true}); }
+  if(!fitted && !userMoved){
+    fitted = true;
+    map.setView(ll, 16);
+  } else if(!userMoved){
+    map.panTo(ll, {animate:true});
+  }
 }
 
 /* ---------- පටන් ගන්න ---------- */
 if(relayMode) startRelay(); else startP2P();
+
+if(isJoiner){
+  setTimeout(() => {
+    if(!sharing) toggleShare();
+  }, 250);
+}
 </script>
 </body>
-  </html>
-  
+</html>
