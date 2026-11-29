@@ -20,14 +20,16 @@ main{flex:1;position:relative;overflow:auto}
 .page.on{display:block}
 #pageMap{padding:0}
 #map{position:absolute;inset:0}
+#mapBar{position:absolute;left:12px;right:12px;bottom:14px;z-index:1000;background:rgba(19,28,46,.95);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:none;backdrop-filter:blur(6px)}
+#mapBar .mtxt{font-size:12px;color:var(--txt);margin-bottom:8px;line-height:1.4}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .card h2{margin:0 0 8px;font-size:13px;color:var(--dim);font-weight:600}
 .code{font-family:ui-monospace,monospace;font-size:30px;letter-spacing:.2em;text-align:center;color:var(--acc);margin:6px 0}
 .linkbox{font-size:11px;word-break:break-all;background:#0a1120;border:1px dashed var(--line);border-radius:10px;padding:10px;color:#a9bede;margin:10px 0}
 .row{display:flex;gap:8px;flex-wrap:wrap}
-button{flex:1;min-width:110px;padding:13px 12px;border-radius:12px;border:1px solid var(--line);background:#1b2740;color:var(--txt);font-size:14px;font-weight:600;font-family:inherit}
-button:active{transform:scale(.98)}
-button.primary{background:linear-gradient(180deg,#0ea5e9,#0284c7);border-color:#0284c7}
+button,a.btn{flex:1;min-width:110px;padding:12px;border-radius:12px;border:1px solid var(--line);background:#1b2740;color:var(--txt);font-size:14px;font-weight:600;font-family:inherit;text-align:center;text-decoration:none;display:inline-block}
+button:active,a.btn:active{transform:scale(.98)}
+button.primary,a.btn.primary{background:linear-gradient(180deg,#0ea5e9,#0284c7);border-color:#0284c7;color:#fff}
 .status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);line-height:1.4}
 .dot{width:9px;height:9px;border-radius:50%;background:#64748b;flex:0 0 auto}
 .dot.ok{background:#22c55e;box-shadow:0 0 8px #22c55e}
@@ -95,7 +97,15 @@ nav button.on{color:var(--acc)}
 
   </div>
 
-  <div class="page" id="pageMap"><div id="map"></div></div>
+  <div class="page" id="pageMap">
+    <div id="map"></div>
+    <div id="mapBar">
+      <div class="mtxt" id="mapInfo">යාළුවාගේ ස්ථානය ලැබී ඇත</div>
+      <div class="row">
+        <a class="btn primary" id="btnGmaps" href="#" target="_blank" rel="noopener">🧭 Google Maps වලින් බලන්න</a>
+      </div>
+    </div>
+  </div>
 
   <div class="page" id="pageHelp">
     <div class="card">
@@ -103,7 +113,7 @@ nav button.on{color:var(--acc)}
       <p class="small">
         1. ඔබේ phone එකේ “ලින්ක්” tab එකේ QR / ලින්ක් එක තියෙනවා.<br>
         2. යාළුවාට ලින්ක් එක WhatsApp එකෙන් යවන්න.<br>
-        3. යාළුවා ඒක Chrome එකේ open කරලා එන Location popup එකට Allow දුන්නම ස්ථානය ස්වයංක්‍රීයව බෙදා ගැනේ.<br>
+        3. යාළුවා ඒක Chrome එකේ open කරලා Location popup එකට Allow දුන්නම ස්ථානය ස්වයංක්‍රීයව බෙදා ගැනේ.<br>
         4. යාළුවා සම්බන්ධ වුණු ගමන් ඔබේ “සිතියම” tab එකට ස්වයංක්‍රීයව මාරු වී ස්ථානය පෙන්වයි.
       </p>
     </div>
@@ -146,6 +156,9 @@ const myId = 'd' + Math.random().toString(36).slice(2, 9);
 function setStatus(txt, kind){
   $('#stText').textContent = txt;
   $('#stDot').className = 'dot' + (kind ? ' ' + kind : '');
+  if(isJoiner){
+    $('#hsub').textContent = 'කේතය ' + myCode + ' · ' + txt;
+  }
 }
 function linkURL(){
   return location.origin + location.pathname + '?p=' + myCode + (relayMode ? '&r=1' : '');
@@ -155,7 +168,10 @@ function switchTab(tabId){
   $$('.page').forEach(p => p.classList.toggle('on', p.id === tabId));
   if(tabId === 'pageMap'){
     initMap();
-    setTimeout(() => { if(map) map.invalidateSize(); }, 180);
+    setTimeout(() => {
+      if(map) map.invalidateSize();
+      if(other) renderOther();
+    }, 200);
   }
 }
 
@@ -201,9 +217,15 @@ let me = null, other = null, autoSwitchedMap = false;
 function sendMyLocationNow(){
   if(me && sendRaw){
     lastSent = Date.now();
-    send({t:'loc', from:myId, lat:me.lat, lng:me.lng, acc:me.acc, ts:me.ts});
+    send({t:'loc', from:myId, lat:me.lat, lng:me.lng, acc:me.acc, ts:Date.now()});
   }
 }
+
+setInterval(() => {
+  if(sharing && me && sendRaw){
+    sendMyLocationNow();
+  }
+}, 3000);
 
 function handle(m){
   if(!m || m.from === myId) return;
@@ -213,8 +235,9 @@ function handle(m){
     if(!isJoiner && !autoSwitchedMap){
       autoSwitchedMap = true;
       switchTab('pageMap');
+    } else {
+      renderOther();
     }
-    renderOther();
   }
 }
 
@@ -249,7 +272,6 @@ function attach(c){
     setStatus('සම්බන්ධයි ✓', 'ok');
     sendRaw = o => { try{ c.send(o); }catch(e){} };
     sendMyLocationNow();
-    setTimeout(sendMyLocationNow, 1000);
   });
   c.on('data', d => { try{ handle(typeof d === 'string' ? JSON.parse(d) : d); }catch(e){} });
   c.on('close', () => {
@@ -273,7 +295,6 @@ function startRelay(){
       setStatus('Relay සම්බන්ධයි ✓', 'ok');
       sendRaw = o => { try{ mq.publish(topic, JSON.stringify(o)); }catch(e){} };
       sendMyLocationNow();
-      setTimeout(sendMyLocationNow, 1000);
     });
   });
   mq.on('message', (t, p) => { try{ handle(JSON.parse(p.toString())); }catch(e){} });
@@ -297,6 +318,13 @@ function toggleShare(){
   if(!navigator.geolocation){ setStatus('මේ browser එකට location support නැහැ', 'err'); return; }
   sharing = true;
   $('#btnLoc').textContent = '⏹ බෙදාගැනීම නවත්වන්න';
+  $('#meInfo').textContent = 'ස්ථානය ලබා ගනිමින්…';
+
+  // ඉක්මනින්ම location එක ගැනීමට (Network/Wi-Fi fallback)
+  navigator.geolocation.getCurrentPosition(onPos, () => {},
+    {enableHighAccuracy:false, maximumAge:30000, timeout:10000});
+
+  // දිගටම නිවැරදි GPS location එක ලබා ගැනීමට
   watchId = navigator.geolocation.watchPosition(onPos, onPosErr,
     {enableHighAccuracy:true, maximumAge:5000, timeout:25000});
   keepAwake();
@@ -307,13 +335,20 @@ function onPos(p){
   $('#meInfo').textContent = me.lat.toFixed(5) + ', ' + me.lng.toFixed(5) + '  ·  ±' + me.acc + 'm';
   renderMe();
   const now = Date.now();
-  if(isFirstFix || now - lastSent > 3000){
+  if(isFirstFix || now - lastSent > 2500){
     sendMyLocationNow();
   }
 }
 function onPosErr(e){
-  if(e.code === 1) setStatus('Location අවසරය අවශ්‍යයි — Allow ඔබන්න', 'err');
-  else setStatus('ස්ථානය ලැබුණේ නැහැ', 'err');
+  if(e.code === 1){
+    setStatus('Location අවසරය අවශ්‍යයි — Allow ඔබන්න', 'err');
+    $('#meInfo').textContent = 'Location අවසරය අවහිර කර ඇත.';
+  } else if(!me){
+    // High accuracy GPS timeout වුණොත් low accuracy fallback එකක් ගන්නවා
+    navigator.geolocation.getCurrentPosition(onPos, () => {
+      setStatus('ස්ථානය ලැබුණේ නැහැ — phone GPS (Location) ON ද බලන්න', 'err');
+    }, {enableHighAccuracy:false, maximumAge:60000, timeout:15000});
+  }
 }
 async function keepAwake(){
   try{ if('wakeLock' in navigator) wl = await navigator.wakeLock.request('screen'); }catch(e){}
@@ -341,12 +376,16 @@ function renderMe(){
   else myMk.setLatLng(ll);
 }
 function renderOther(){
-  if(!map || !other) return;
+  if(!other) return;
+  $('#mapBar').style.display = 'block';
+  $('#mapInfo').textContent = '📍 යාළුවා: ' + other.lat.toFixed(5) + ', ' + other.lng.toFixed(5) + ' (±' + (other.acc||0) + 'm)';
+  $('#btnGmaps').href = 'https://www.google.com/maps?q=' + other.lat + ',' + other.lng;
+
+  if(!map) return;
   const ll = [other.lat, other.lng];
-  if(!otherMk) otherMk = L.circleMarker(ll, {radius:9, color:'#f97316', fillColor:'#f97316', fillOpacity:.95, weight:3}).addTo(map);
+  if(!otherMk) otherMk = L.circleMarker(ll, {radius:10, color:'#f97316', fillColor:'#f97316', fillOpacity:.95, weight:3}).addTo(map);
   else otherMk.setLatLng(ll);
-  const age = Math.max(0, Math.round((Date.now() - (other.ts||Date.now()))/1000));
-  otherMk.bindPopup('යාළුවා · ±' + (other.acc||0) + 'm · ' + age + 's').openPopup();
+  otherMk.bindPopup('යාළුවා · ±' + (other.acc||0) + 'm').openPopup();
   if(!fitted && !userMoved){
     fitted = true;
     map.setView(ll, 16);
