@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>ස්ථාන සොයන්නා</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#0b1220;--card:#131c2e;--line:#243046;--txt:#e8eefc;--dim:#93a3bd;--acc:#38bdf8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Noto Sans Sinhala",sans-serif;display:flex;flex-direction:column;height:100dvh}
+header{padding:12px 16px;background:linear-gradient(180deg,#0f1a2e,#0b1220);border-bottom:1px solid var(--line);padding-top:calc(12px + env(safe-area-inset-top))}
+header h1{margin:0;font-size:17px;font-weight:700}
+header p{margin:2px 0 0;font-size:12px;color:var(--dim)}
+main{flex:1;position:relative;overflow:auto}
+.page{display:none;padding:14px}
+.page.on{display:block}
+#pageMap{padding:0}
+#map{position:absolute;inset:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:13px;color:var(--dim);font-weight:600}
+.code{font-family:ui-monospace,monospace;font-size:30px;letter-spacing:.2em;text-align:center;color:var(--acc);margin:6px 0}
+.linkbox{font-size:11px;word-break:break-all;background:#0a1120;border:1px dashed var(--line);border-radius:10px;padding:10px;color:#a9bede;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button{flex:1;min-width:110px;padding:13px 12px;border-radius:12px;border:1px solid var(--line);background:#1b2740;color:var(--txt);font-size:14px;font-weight:600;font-family:inherit}
+button:active{transform:scale(.98)}
+button.primary{background:linear-gradient(180deg,#0ea5e9,#0284c7);border-color:#0284c7}
+.status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);line-height:1.4}
+.dot{width:9px;height:9px;border-radius:50%;background:#64748b;flex:0 0 auto}
+.dot.ok{background:#22c55e;box-shadow:0 0 8px #22c55e}
+.dot.wait{background:#f59e0b;animation:pp 1s infinite}
+.dot.err{background:#ef4444}
+@keyframes pp{50%{opacity:.3}}
+#qr{display:block;margin:6px auto 0;width:190px;height:190px;background:#fff;border-radius:12px;padding:6px}
+input[type=text]{flex:1;min-width:110px;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0a1120;color:var(--txt);font-size:15px;letter-spacing:.12em;text-transform:uppercase;font-family:inherit}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;padding:8px 0;color:var(--dim)}
+nav{display:flex;border-top:1px solid var(--line);background:#0f1a2e;padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;background:none;border-radius:0;padding:8px 0 10px;font-size:11px;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+nav button .ic{font-size:19px;line-height:1}
+nav button.on{color:var(--acc)}
+.small{font-size:12px;color:var(--dim);line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+  <h1>📍 ස්ථාන සොයන්නා</h1>
+  <p id="hsub">Server නැහැ · Account නැහැ · P2P</p>
+</header>
+
+<main>
+  <div class="page on" id="pageLink">
+
+    <div class="card" id="hostCard">
+      <h2>ඔබේ ලින්ක් එක</h2>
+      <div class="code" id="codeText">—</div>
+      <div class="linkbox" id="linkText">—</div>
+      <img id="qr" alt="QR code">
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="btnShare" style="flex:2">📤 ලින්ක් එක යවන්න</button>
+        <button id="btnCopy">📋 Copy</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnNewCode">♻️ අලුත් කේතයක්</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>සම්බන්ධතාව</h2>
+      <div class="status"><span class="dot wait" id="stDot"></span><span id="stText">සූදානම්…</span></div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="btnLoc">📍 ස්ථානය බෙදා ගන්න</button>
+      </div>
+      <p class="small" style="margin:10px 0 0">ඔබේ තැන යාළුවාට යවන්න මේක ඔබන්න. බෙදාගන්නා කාලයේ app එක screen එකේ තියෙන්න ඕනේ.</p>
+    </div>
+
+    <div class="card">
+      <h2>කේතයකින් එකතු වෙන්න</h2>
+      <div class="row">
+        <input type="text" id="joinCode" placeholder="ABC12" maxlength="6">
+        <button id="btnJoin">එකතු වෙන්න</button>
+      </div>
+      <div class="switch" style="margin-top:10px">
+        <span>Relay mode — P2P සම්බන්ධ වෙන්නේ නැති නම්</span>
+        <input type="checkbox" id="relayChk" style="width:24px;height:24px">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>මම</h2>
+      <div class="small" id="meInfo">ස්ථානය තාම බෙදාගෙන නැහැ.</div>
+    </div>
+
+  </div>
+
+  <div class="page" id="pageMap"><div id="map"></div></div>
+
+  <div class="page" id="pageHelp">
+    <div class="card">
+      <h2>භාවිතය</h2>
+      <p class="small">
+        1. ඔබේ phone එකේ “ලින්ක්” tab එකේ QR / ලින්ක් එක තියෙනවා.<br>
+        2. යාළුවාට ලින්ක් එක WhatsApp එකෙන් යවන්න.<br>
+        3. යාළුවා ඒක Chrome එකේ open කරලා “ස්ථානය බෙදා ගන්න” ඔබන්න + Allow දෙන්න.<br>
+        4. ඔබ “සිතියම” tab එකට ගිහින් බලන්න.
+      </p>
+    </div>
+    <div class="card">
+      <h2>ගැටලු</h2>
+      <p class="small">
+        • “සම්බන්ධ වෙමින්” දිගට → දෙන්නම internet තියෙනවද බලන්න, host phone එකේ app එක open කරලා තියෙන්න ඕනේ, ආයේ QR scan කරන්න.<br>
+        • Mobile data වලින් වැඩ කරන්නේ නැති නම් → <b>Relay mode</b> on කරලා අලුත් ලින්ක් එකක් යවන්න.<br>
+        • Location අවසර නැහැ → Chrome ⋮ → Settings → Site settings → Location → Allow, ආයේ open කරන්න.
+      </p>
+    </div>
+  </div>
+</main>
+
+<nav>
+  <button class="on" data-tab="pageLink"><span class="ic">🔗</span>ලින්ක්</button>
+  <button data-tab="pageMap"><span class="ic">🗺️</span>සිතියම</button>
+  <button data-tab="pageHelp"><span class="ic">❓</span>උදව්</button>
+</nav>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const P = new URLSearchParams(location.search);
+
+/* ---------- කේතය ---------- */
+const joinerCode = (P.get('p') || '').trim().toUpperCase();
+const isJoiner = joinerCode.length >= 4;
+let relayMode = P.get('r') === '1';
+function randCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.floor(Math.random()*A.length)];return s;}
+let myCode = isJoiner ? joinerCode : (localStorage.getItem('sf_code') || randCode());
+if(!isJoiner) localStorage.setItem('sf_code', myCode);
+const peerIdFor = c => 'sf' + c.toLowerCase();
+const myId = 'd' + Math.random().toString(36).slice(2, 9);
+
+/* ---------- UI ---------- */
+function setStatus(txt, kind){
+  $('#stText').textContent = txt;
+  $('#stDot').className = 'dot' + (kind ? ' ' + kind : '');
+}
+function linkURL(){
+  return location.origin + location.pathname + '?p=' + myCode + (relayMode ? '&r=1' : '');
+}
+if(isJoiner){
+  $('#hostCard').style.display = 'none';
+  $('#hsub').textContent = 'කේතය ' + myCode + ' · සම්බන්ධ වෙමින්…';
+}else{
+  $('#codeText').textContent = myCode;
+  $('#linkText').textContent = linkURL();
+  $('#qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data=' + encodeURIComponent(linkURL());
+}
+$('#relayChk').checked = relayMode;
+$('#relayChk').onchange = e => {
+  const u = new URL(location.href);
+  if(e.target.checked) u.searchParams.set('r','1'); else u.searchParams.delete('r');
+  location.href = u.toString();
+};
+$('#btnNewCode').onclick = () => { localStorage.removeItem('sf_code'); location.href = location.pathname; };
+$('#btnJoin').onclick = () => {
+  const v = $('#joinCode').value.trim().toUpperCase();
+  if(v.length < 4){ setStatus('කේතය හරියට ලියන්න', 'err'); return; }
+  location.href = location.pathname + '?p=' + v + (relayMode ? '&r=1' : '');
+};
+function copy(t){
+  navigator.clipboard.writeText(t)
+    .then(() => setStatus('ලින්ක් එක copy වුණා ✓', 'ok'))
+    .catch(() => prompt('Copy කරන්න:', t));
+}
+$('#btnCopy').onclick = () => copy(linkURL());
+$('#btnShare').onclick = async () => {
+  const url = linkURL();
+  if(navigator.share){
+    try{ await navigator.share({title:'ස්ථාන සොයන්නා', text:'මේ ලින්ක් එකෙන් එකතු වෙන්න:', url}); }catch(e){}
+  } else copy(url);
+};
+$$('nav button').forEach(b => b.onclick = () => {
+  $$('nav button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  $$('.page').forEach(p => p.classList.remove('on'));
+  $('#' + b.dataset.tab).classList.add('on');
+  if(b.dataset.tab === 'pageMap'){ initMap(); setTimeout(() => { if(map) map.invalidateSize(); }, 180); }
+});
+
+/* ---------- network layer ---------- */
+let sendRaw = () => {};
+const send = o => { try{ sendRaw(o); }catch(e){} };
+let me = null, other = null;
+
+function handle(m){
+  if(!m || m.from === myId) return;
+  if(m.t === 'loc' && typeof m.lat === 'number' && typeof m.lng === 'number'){
+    other = m;
+    renderOther();
+  }
+}
+
+/* --- P2P (PeerJS / WebRTC) --- */
+let peer = null, conn = null;
+function startP2P(){
+  setStatus(isJoiner ? 'සම්බන්ධ වෙමින්…' : 'යාළුවා එනකම් බලා සිටී…', 'wait');
+  peer = new Peer(isJoiner ? undefined : peerIdFor(myCode), {debug:0});
+  peer.on('open', () => { if(isJoiner) tryConnect(); });
+  peer.on('connection', c => attach(c));
+  peer.on('error', e => {
+    if(e.type === 'peer-unavailable'){
+      setStatus('යාළුවා තාම online නැහැ — යළි උත්සාහ කරමින්…', 'wait');
+      setTimeout(tryConnect, 3000);
+    } else if(e.type === 'unavailable-id'){
+      setStatus('මේ කේතය දැනටමත් භාවිතයේ — ♻️ අලුත් කේතයක් ගන්න', 'err');
+    } else {
+      setStatus('P2P දෝෂය (' + e.type + ') — Relay mode උත්සාහ කරන්න', 'err');
+    }
+  });
+  peer.on('disconnected', () => { try{ peer.reconnect(); }catch(e){} });
+}
+function tryConnect(){
+  if(!peer || peer.destroyed || (conn && conn.open)) return;
+  const c = peer.connect(peerIdFor(myCode), {reliable:true, serialization:'json'});
+  attach(c);
+}
+function attach(c){
+  if(conn && conn.open && conn !== c){ try{ c.close(); }catch(e){} return; }
+  conn = c;
+  c.on('open', () => {
+    setStatus('සම්බන්ධයි ✓', 'ok');
+    sendRaw = o => { try{ c.send(o); }catch(e){} };
+    if(me) send({t:'loc', from:myId, lat:me.lat, lng:me.lng, acc:me.acc, ts:me.ts});
+  });
+  c.on('data', d => { try{ handle(typeof d === 'string' ? JSON.parse(d) : d); }catch(e){} });
+  c.on('close', () => {
+    conn = null; sendRaw = () => {};
+    setStatus('සම්බන්ධතාව බිඳුණා — යළි උත්සාහ…', 'err');
+    if(isJoiner) setTimeout(tryConnect, 2500);
+  });
+  c.on('error', () => {});
+}
+
+/* --- Relay (public MQTT broker over WSS) --- */
+let mq = null;
+function startRelay(){
+  setStatus('Relay සම්බන්ධ වෙමින්…', 'wait');
+  const topic = 'sthana/' + myCode.toLowerCase();
+  mq = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+    clientId: 'sf' + myId, clean: true, keepalive: 30, reconnectPeriod: 2000, connectTimeout: 8000
+  });
+  mq.on('connect', () => {
+    mq.subscribe(topic, {qos:0}, () => {
+      setStatus('Relay සම්බන්ධයි ✓', 'ok');
+      sendRaw = o => { try{ mq.publish(topic, JSON.stringify(o)); }catch(e){} };
+    });
+  });
+  mq.on('message', (t, p) => { try{ handle(JSON.parse(p.toString())); }catch(e){} });
+  mq.on('reconnect', () => setStatus('යළි සම්බන්ධ වෙමින්…', 'wait'));
+  mq.on('error', () => setStatus('Relay දෝෂය — internet බලන්න', 'err'));
+}
+
+/* ---------- භූ-ස්ථානය ---------- */
+let watchId = null, sharing = false, lastSent = 0, wl = null;
+
+$('#btnLoc').onclick = toggleShare;
+function toggleShare(){
+  if(sharing){
+    sharing = false;
+    if(watchId !== null) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    $('#btnLoc').textContent = '📍 ස්ථානය බෙදා ගන්න';
+    return;
+  }
+  if(!window.isSecureContext){ setStatus('HTTPS ලින්ක් එකකින් open කරන්න', 'err'); return; }
+  if(!navigator.geolocation){ setStatus('මේ browser එකට location support නැහැ', 'err'); return; }
+  sharing = true;
+  $('#btnLoc').textContent = '⏹ බෙදාගැනීම නවත්වන්න';
+  watchId = navigator.geolocation.watchPosition(onPos, onPosErr,
+    {enableHighAccuracy:true, maximumAge:5000, timeout:25000});
+  keepAwake();
+}
+function onPos(p){
+  me = {lat:p.coords.latitude, lng:p.coords.longitude, acc:Math.round(p.coords.accuracy||0), ts:Date.now()};
+  $('#meInfo').textContent = me.lat.toFixed(5) + ', ' + me.lng.toFixed(5) + '  ·  ±' + me.acc + 'm';
+  renderMe();
+  const now = Date.now();
+  if(now - lastSent > 3000){
+    lastSent = now;
+    send({t:'loc', from:myId, lat:me.lat, lng:me.lng, acc:me.acc, ts:me.ts});
+  }
+}
+function onPosErr(e){
+  if(e.code === 1) setStatus('Location අවසරය අවශ්‍යයි — Allow ඔබන්න', 'err');
+  else setStatus('ස්ථානය ලැබුණේ නැහැ', 'err');
+}
+async function keepAwake(){
+  try{ if('wakeLock' in navigator) wl = await navigator.wakeLock.request('screen'); }catch(e){}
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible' && sharing && !wl) keepAwake();
+});
+
+/* ---------- සිතියම ---------- */
+let map = null, myMk = null, otherMk = null, fitted = false, userMoved = false;
+
+function initMap(){
+  if(map){ return; }
+  map = L.map('map', {zoomControl:true}).setView([7.8731, 80.7718], 7);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {maxZoom:19, attribution:'© OpenStreetMap දායකයින්'}).addTo(map);
+  map.on('dragstart', () => { userMoved = true; });
+  if(me) renderMe();
+  if(other) renderOther();
+}
+function renderMe(){
+  if(!map || !me) return;
+  const ll = [me.lat, me.lng];
+  if(!myMk) myMk = L.circleMarker(ll, {radius:8, color:'#38bdf8', fillColor:'#38bdf8', fillOpacity:.9, weight:3}).addTo(map).bindPopup('මම');
+  else myMk.setLatLng(ll);
+}
+function renderOther(){
+  if(!map || !other) return;
+  const ll = [other.lat, other.lng];
+  if(!otherMk) otherMk = L.circleMarker(ll, {radius:9, color:'#f97316', fillColor:'#f97316', fillOpacity:.95, weight:3}).addTo(map);
+  else otherMk.setLatLng(ll);
+  const age = Math.max(0, Math.round((Date.now() - (other.ts||Date.now()))/1000));
+  otherMk.bindPopup('යාළුවා · ±' + (other.acc||0) + 'm · ' + age + 's').openPopup();
+  if(!fitted && !userMoved){ fitted = true; map.fitBounds(L.latLngBounds(ll, ll).pad(0.6)); map.setZoom(16); }
+  else if(!userMoved){ map.panTo(ll, {animate:true}); }
+}
+
+/* ---------- පටන් ගන්න ---------- */
+if(relayMode) startRelay(); else startP2P();
+</script>
+</body>
+  </html>
+  
