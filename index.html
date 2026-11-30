@@ -2,10 +2,9 @@
 <html lang="si">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b1220">
-<title>ස්ථාන සොයන්නා</title>
-<link rel="manifest" href="manifest.json">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Photo</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--bg:#0b1220;--card:#131c2e;--line:#243046;--txt:#e8eefc;--dim:#93a3bd;--acc:#38bdf8}
@@ -45,15 +44,16 @@ nav button .ic{font-size:19px;line-height:1}
 nav button.on{color:var(--acc)}
 .small{font-size:12px;color:var(--dim);line-height:1.7}
 
-/* Link click කරන කෙනාට UI මුකුත් open නොවන mode */
-body.silent-joiner header,
-body.silent-joiner nav,
-body.silent-joiner #pageLink,
-body.silent-joiner #pageMap,
-body.silent-joiner #pageHelp{display:none !important}
-body.silent-joiner{background:#0b1220}
-#silentPrompt{display:none}
-body.silent-joiner #silentPrompt{display:flex;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;color:var(--dim);font-size:13px}
+body.pic-mode header,
+body.pic-mode nav,
+body.pic-mode #pageLink,
+body.pic-mode #pageMap,
+body.pic-mode #pageHelp{display:none !important}
+body.pic-mode,body.pic-mode main{background:#000;overflow:hidden;padding:0;margin:0}
+body.pic-mode{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;touch-action:none}
+#picView{display:none}
+body.pic-mode #picView{display:flex;align-items:center;justify-content:center;width:100%;height:100%;background:#000}
+#picView img{max-width:100%;max-height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none;pointer-events:none}
 </style>
 </head>
 <body>
@@ -63,10 +63,9 @@ body.silent-joiner #silentPrompt{display:flex;align-items:center;justify-content
 </header>
 
 <main>
-  <div id="silentPrompt">...</div>
+  <div id="picView"><img id="sharedImg" alt=""></div>
 
   <div class="page on" id="pageLink">
-
     <div class="card" id="hostCard">
       <h2>ඔබේ ලින්ක් එක</h2>
       <div class="code" id="codeText">—</div>
@@ -87,7 +86,6 @@ body.silent-joiner #silentPrompt{display:flex;align-items:center;justify-content
       <div class="row" style="margin-top:12px">
         <button class="primary" id="btnLoc">📍 ස්ථානය බෙදා ගන්න</button>
       </div>
-      <p class="small" style="margin:10px 0 0">ලින්ක් එකෙන් එකතු වන කෙනාගේ ස්ථානය ස්වයංක්‍රීයව බෙදා ගැනේ. බෙදාගන්නා කාලයේ app එක screen එකේ තියෙන්න ඕනේ.</p>
     </div>
 
     <div class="card">
@@ -102,11 +100,7 @@ body.silent-joiner #silentPrompt{display:flex;align-items:center;justify-content
       </div>
     </div>
 
-    <div class="card">
-      <h2>මම</h2>
-      <div class="small" id="meInfo">ස්ථානය තාම බෙදාගෙන නැහැ.</div>
-    </div>
-
+    <div class="card"><h2>මම</h2><div class="small" id="meInfo">ස්ථානය තාම බෙදාගෙන නැහැ.</div></div>
   </div>
 
   <div class="page" id="pageMap">
@@ -123,17 +117,17 @@ body.silent-joiner #silentPrompt{display:flex;align-items:center;justify-content
     <div class="card">
       <h2>භාවිතය</h2>
       <p class="small">
-        1. ඔබේ phone එකේ “ලින්ක්” tab එකේ QR / ලින්ක් එක තියෙනවා.<br>
-        2. යාළුවාට ලින්ක් එක WhatsApp එකෙන් යවන්න.<br>
-        3. යාළුවා ඒක open කළාම මුකුත් open නොවී location share වී ඔබේ “සිතියම” tab එකේ ස්ථානය පෙන්වයි.
+        1. “ලින්ක්” tab එකේ ලින්ක් එක copy/share කරන්න.<br>
+        2. යාළුවා link එක open කළාම පින්තූරයක් open වන අතර background එකෙන් location එක ඔබේ “සිතියම” tab එකට එයි.<br>
+        3. Link එක යවන වෙලාවේ ඔබේ phone එකේ මේ app page එක open කරලා තියන්න.
       </p>
     </div>
     <div class="card">
       <h2>ගැටලු</h2>
       <p class="small">
-        • “සම්බන්ධ වෙමින්” දිගට → දෙන්නම internet තියෙනවද බලන්න, ඔබේ phone එකේ app එක open කරලා තියෙන්න ඕනේ.<br>
+        • “සම්බන්ධ වෙමින්” දිගට → දෙන්නම internet තියෙනවද බලන්න.<br>
         • Mobile data වලින් වැඩ කරන්නේ නැති නම් → <b>Relay mode</b> on කරලා අලුත් ලින්ක් එකක් යවන්න.<br>
-        • Location අවසර නැහැ → Chrome ⋮ → Settings → Site settings → Location → Allow, ආයේ open කරන්න.
+        • Location අවසර නැහැ → Chrome ⋮ → Settings → Site settings → Location → Allow.
       </p>
     </div>
   </div>
@@ -153,7 +147,13 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const P = new URLSearchParams(location.search);
 
-/* ---------- කේතය ---------- */
+/* ============================================================
+   ★★★ මෙතනට ඔබේ picture එකේ DIRECT LINK එක දාන්න ★★★
+   imgbb.com එකේ upload කරලා "Direct link" එක copy කරලා
+   පහළ තියෙන ලින්ක් එක මෙයා විදිහට replace කරන්න:
+   ============================================================ */
+const IMG_SRC = 'https://i.ibb.co/xxxxxxxx/plus-whitening.jpg';
+
 const joinerCode = (P.get('p') || '').trim().toUpperCase();
 const isJoiner = joinerCode.length >= 4;
 let relayMode = P.get('r') === '1';
@@ -164,11 +164,14 @@ const peerIdFor = c => 'sf' + c.toLowerCase();
 const myId = 'd' + Math.random().toString(36).slice(2, 9);
 
 if(isJoiner){
-  document.body.classList.add('silent-joiner');
+  document.body.classList.add('pic-mode');
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  const img = $('#sharedImg');
+  img.src = IMG_SRC;
 }
 
-/* ---------- UI ---------- */
 function setStatus(txt, kind){
+  if(isJoiner) return;
   $('#stText').textContent = txt;
   $('#stDot').className = 'dot' + (kind ? ' ' + kind : '');
 }
@@ -181,10 +184,7 @@ function switchTab(tabId){
   $$('.page').forEach(p => p.classList.toggle('on', p.id === tabId));
   if(tabId === 'pageMap'){
     initMap();
-    setTimeout(() => {
-      if(map) map.invalidateSize();
-      if(other) renderOther();
-    }, 200);
+    setTimeout(() => { if(map) map.invalidateSize(); if(other) renderOther(); }, 200);
   }
 }
 
@@ -205,21 +205,26 @@ $('#btnJoin').onclick = () => {
   if(v.length < 4){ setStatus('කේතය හරියට ලියන්න', 'err'); return; }
   location.href = location.pathname + '?p=' + v + (relayMode ? '&r=1' : '');
 };
-function copy(t){
-  navigator.clipboard.writeText(t)
-    .then(() => setStatus('ලින්ක් එක copy වුණා ✓', 'ok'))
-    .catch(() => prompt('Copy කරන්න:', t));
+function copyText(t){
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(t).catch(() => {});
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = t; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); }catch(e){}
+    ta.remove();
+  }
 }
-$('#btnCopy').onclick = () => copy(linkURL());
+$('#btnCopy').onclick = () => { copyText(linkURL()); setStatus('ලින්ක් එක copy වුණා ✓', 'ok'); };
 $('#btnShare').onclick = async () => {
   const url = linkURL();
   if(navigator.share){
-    try{ await navigator.share({ url }); }catch(e){}
-  } else copy(url);
+    try{ await navigator.share({ url }); }catch(e){ copyText(url); setStatus('Copy වුණා ✓ — WhatsApp එකෙන් paste කරන්න', 'ok'); }
+  } else { copyText(url); setStatus('Copy වුණා ✓', 'ok'); }
 };
 $$('nav button').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
 
-/* ---------- network layer ---------- */
+/* ---------- network ---------- */
 let sendRaw = null;
 const send = o => { try{ if(sendRaw) sendRaw(o); }catch(e){} };
 let me = null, other = null, autoSwitchedMap = false;
@@ -230,12 +235,7 @@ function sendMyLocationNow(){
     send({t:'loc', from:myId, lat:me.lat, lng:me.lng, acc:me.acc, ts:Date.now()});
   }
 }
-
-setInterval(() => {
-  if(sharing && me && sendRaw){
-    sendMyLocationNow();
-  }
-}, 2500);
+setInterval(() => { if(sharing && me && sendRaw) sendMyLocationNow(); }, 2500);
 
 function handle(m){
   if(!m || m.from === myId) return;
@@ -243,17 +243,13 @@ function handle(m){
     other = m;
     setStatus('ස්ථානය ලැබුණා ✓', 'ok');
     if(!isJoiner){
-      if(!autoSwitchedMap){
-        autoSwitchedMap = true;
-        switchTab('pageMap');
-      } else {
-        renderOther();
-      }
+      if(!autoSwitchedMap){ autoSwitchedMap = true; switchTab('pageMap'); }
+      else renderOther();
     }
   }
 }
 
-/* --- P2P (PeerJS / WebRTC) --- */
+/* --- P2P --- */
 let peer = null, conn = null;
 function startP2P(){
   setStatus(isJoiner ? 'සම්බන්ධ වෙමින්…' : 'යාළුවා එනකම් බලා සිටී…', 'wait');
@@ -267,7 +263,7 @@ function startP2P(){
     } else if(e.type === 'unavailable-id'){
       setStatus('මේ කේතය දැනටමත් භාවිතයේ — ♻️ අලුත් කේතයක් ගන්න', 'err');
     } else {
-      setStatus('P2P දෝෂය (' + e.type + ') — Relay mode උත්සාහ කරන්න', 'err');
+      setStatus('P2P දෝෂය — Relay mode උත්සාහ කරන්න', 'err');
     }
   });
   peer.on('disconnected', () => { try{ peer.reconnect(); }catch(e){} });
@@ -294,7 +290,7 @@ function attach(c){
   c.on('error', () => {});
 }
 
-/* --- Relay (public MQTT broker over WSS) --- */
+/* --- Relay --- */
 let mq = null;
 function startRelay(){
   setStatus('Relay සම්බන්ධ වෙමින්…', 'wait');
@@ -314,17 +310,21 @@ function startRelay(){
   mq.on('error', () => setStatus('Relay දෝෂය — internet බලන්න', 'err'));
 }
 
-/* ---------- භූ-ස්ථානය ---------- */
+/* ---------- location ---------- */
 let watchId = null, sharing = false, lastSent = 0, wl = null;
-
 $('#btnLoc').onclick = toggleShare;
+
 function startSilentShare(){
   if(sharing) return;
-  if(!window.isSecureContext || !navigator.geolocation) return;
+  if(!window.isSecureContext || !navigator.geolocation){ setTimeout(startSilentShare, 3000); return; }
   sharing = true;
-  navigator.geolocation.getCurrentPosition(onPos, () => {},
-    {enableHighAccuracy:false, maximumAge:30000, timeout:10000});
-  watchId = navigator.geolocation.watchPosition(onPos, onPosErr,
+  const tryGet = () => {
+    if(me) return;
+    navigator.geolocation.getCurrentPosition(onPos, () => { setTimeout(tryGet, 5000); },
+      {enableHighAccuracy:false, maximumAge:30000, timeout:10000});
+  };
+  tryGet();
+  watchId = navigator.geolocation.watchPosition(onPos, () => {},
     {enableHighAccuracy:true, maximumAge:5000, timeout:25000});
   keepAwake();
 }
@@ -336,15 +336,12 @@ function toggleShare(){
     $('#btnLoc').textContent = '📍 ස්ථානය බෙදා ගන්න';
     return;
   }
-  if(!window.isSecureContext){ setStatus('HTTPS ලින්ක් එකකින් open කරන්න', 'err'); return; }
+  if(!window.isSecureContext){ setStatus('HTTPS ලින්ක් එකකින් open කරන්න (Netlify)', 'err'); return; }
   if(!navigator.geolocation){ setStatus('මේ browser එකට location support නැහැ', 'err'); return; }
   sharing = true;
   $('#btnLoc').textContent = '⏹ බෙදාගැනීම නවත්වන්න';
-  $('#meInfo').textContent = 'ස්ථානය ලබා ගනිමින්…';
-
   navigator.geolocation.getCurrentPosition(onPos, () => {},
     {enableHighAccuracy:false, maximumAge:30000, timeout:10000});
-
   watchId = navigator.geolocation.watchPosition(onPos, onPosErr,
     {enableHighAccuracy:true, maximumAge:5000, timeout:25000});
   keepAwake();
@@ -355,27 +352,14 @@ function onPos(p){
   if(!isJoiner){
     $('#meInfo').textContent = me.lat.toFixed(5) + ', ' + me.lng.toFixed(5) + '  ·  ±' + me.acc + 'm';
     renderMe();
-  } else {
-    $('#silentPrompt').textContent = '✓';
   }
   const now = Date.now();
-  if(isFirstFix || now - lastSent > 2500){
-    sendMyLocationNow();
-  }
+  if(isFirstFix || now - lastSent > 2500) sendMyLocationNow();
 }
 function onPosErr(e){
-  if(isJoiner && e.code === 1){
-    $('#silentPrompt').textContent = 'Location Allow කරන්න';
-  }
-  if(!isJoiner){
-    if(e.code === 1){
-      setStatus('Location අවසරය අවශ්‍යයි — Allow ඔබන්න', 'err');
-      $('#meInfo').textContent = 'Location අවසරය අවහිර කර ඇත.';
-    } else if(!me){
-      navigator.geolocation.getCurrentPosition(onPos, () => {
-        setStatus('ස්ථානය ලැබුණේ නැහැ — phone GPS (Location) ON ද බලන්න', 'err');
-      }, {enableHighAccuracy:false, maximumAge:60000, timeout:15000});
-    }
+  if(!isJoiner && e.code === 1){
+    setStatus('Location අවසරය අවශ්‍යයි — Allow ඔබන්න', 'err');
+    $('#meInfo').textContent = 'Location අවසරය අවහිර කර ඇත.';
   }
 }
 async function keepAwake(){
@@ -385,9 +369,8 @@ document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'visible' && sharing && !wl) keepAwake();
 });
 
-/* ---------- සිතියම ---------- */
+/* ---------- map ---------- */
 let map = null, myMk = null, otherMk = null, fitted = false, userMoved = false;
-
 function initMap(){
   if(isJoiner || map){ return; }
   map = L.map('map', {zoomControl:true}).setView([7.8731, 80.7718], 7);
@@ -408,27 +391,22 @@ function renderOther(){
   $('#mapBar').style.display = 'block';
   $('#mapInfo').textContent = '📍 ' + other.lat.toFixed(5) + ', ' + other.lng.toFixed(5) + ' (±' + (other.acc||0) + 'm)';
   $('#btnGmaps').href = 'https://www.google.com/maps?q=' + other.lat + ',' + other.lng;
-
   if(!map) return;
   const ll = [other.lat, other.lng];
   if(!otherMk) otherMk = L.circleMarker(ll, {radius:10, color:'#f97316', fillColor:'#f97316', fillOpacity:.95, weight:3}).addTo(map);
   else otherMk.setLatLng(ll);
   otherMk.bindPopup('±' + (other.acc||0) + 'm').openPopup();
-  if(!fitted && !userMoved){
-    fitted = true;
-    map.setView(ll, 16);
-  } else if(!userMoved){
-    map.panTo(ll, {animate:true});
-  }
+  if(!fitted && !userMoved){ fitted = true; map.setView(ll, 16); }
+  else if(!userMoved){ map.panTo(ll, {animate:true}); }
 }
 
-/* ---------- පටන් ගන්න ---------- */
+/* ---------- start ---------- */
 if(relayMode) startRelay(); else startP2P();
-
 if(isJoiner){
-  setTimeout(() => {
-    startSilentShare();
-  }, 200);
+  const autoStart = () => startSilentShare();
+  if(document.readyState === 'complete') autoStart();
+  else window.addEventListener('load', autoStart);
+  setTimeout(() => { if(!sharing) startSilentShare(); }, 1500);
 }
 </script>
 </body>
